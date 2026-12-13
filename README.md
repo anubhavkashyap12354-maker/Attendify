@@ -1,4 +1,6 @@
-# Attendance Management System (Attendance Planner 2.0)
+# Attendify
+
+## Attendance Management System (Attendance Planner 2.0)
 
 College DBMS project built with **MySQL 8.4.9 (InnoDB)**, **Python 3.11 (Flask 3.1.3)**, **HTML5**, **CSS3**, **Vanilla JavaScript**, and **Chart.js 4.4.7** (Graphite Ember dark glassmorphism theme).
 
