@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Mark Attendance — Attendance Planner 2.0{% endblock %}
+{% block page_title %}Mark Session Attendance{% endblock %}
+{% block page_subtitle %}Transactional batch recording with InnoDB row-level atomicity{% endblock %}
+
+{% block content %}
+<section class="card card-elevated">
+  <div class="card-header">
+    <div>
+      <h2>Select Lecture Session</h2>
+      <div class="card-subtitle">Choose a subject, date, and lecture slot (1–8) to load enrolled students</div>
+    </div>
+  </div>
+  {% if subjects %}
+  <form method="get" action="{{ url_for('attendance.mark') }}" class="form-grid">
+    <div>
+      <label for="subject_id">Subject</label>
+      <select id="subject_id" name="subject_id" required>
+        {% for sub in subjects %}
+          <option value="{{ sub.subject_id }}" {% if selected_subject and sub.subject_id == selected_subject.subject_id %}selected{% endif %}>
+            {{ sub.subject_code }} — {{ sub.subject_name }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="attendance_date">Date</label>
+      <input id="attendance_date" name="attendance_date" type="date" value="{{ attendance_date }}" required>
+    </div>
+    <div>
+      <label for="session_slot">Session Slot (1–8)</label>
+      <select id="session_slot" name="session_slot" required>
+        {% for slot in range(1, 9) %}
+          <option value="{{ slot }}" {% if slot == session_slot %}selected{% endif %}>Slot {{ slot }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <button type="submit" class="btn btn-secondary">Load Roster</button>
+    </div>
+  </form>
+  {% else %}
+    <div class="empty-state">No subjects configured yet. Add a subject first under Subjects &amp; Enrollment.</div>
+  {% endif %}
+</section>
+
+{% if selected_subject %}
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2>{{ selected_subject.subject_code }} — {{ selected_subject.subject_name }}</h2>
+      <div class="card-subtitle">
+        Faculty: {{ selected_subject.faculty_name }} · Date: {{ attendance_date }} · Slot {{ session_slot }}
+        {% if roster %}
+          {% set marked_rows = roster|selectattr('already_marked')|list|length %}
+          <span class="badge {{ 'badge-info' if marked_rows > 0 else 'badge-warning' }}" style="margin-left: 8px;">
+            <span class="badge-dot"></span>{{ 'Existing Session (' ~ marked_rows ~ ' marked)' if marked_rows > 0 else 'New Session' }}
+          </span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="btn btn-secondary btn-sm" data-bulk-status="PRESENT">All Present</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-bulk-status="ABSENT">All Absent</button>
+    </div>
+  </div>
+
+  {% if roster %}
+    <form method="post" action="{{ url_for('attendance.mark') }}">
+      <input type="hidden" name="subject_id" value="{{ selected_subject.subject_id }}">
+      <input type="hidden" name="attendance_date" value="{{ attendance_date }}">
+      <input type="hidden" name="session_slot" value="{{ session_slot }}">
+
+      <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Roll No</th>
+            <th>Student Name</th>
+            <th>Dept / Sem</th>
+            <th>Status</th>
+            <th>Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in roster %}
+            <tr>
+              <td>
+                <strong>{{ row.roll_number }}</strong>
+                <input type="hidden" name="student_id" value="{{ row.student_id }}">
+              </td>
+              <td>{{ row.full_name }}</td>
+              <td><span class="badge badge-amber">{{ row.department_code }}</span> Sem {{ row.semester }}-{{ row.section }}</td>
+              <td>
+                <select name="status_{{ row.student_id }}" class="attendance-status" data-status="{{ row.current_status }}">
+                  {% for st in statuses %}
+                    <option value="{{ st }}" {% if row.current_status == st %}selected{% endif %}>{{ st }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td>
+                <input name="remarks_{{ row.student_id }}" value="{{ row.current_remarks }}" placeholder="Optional note">
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+
+      <div class="card-header" style="margin-top: 18px; margin-bottom: 0;">
+        <span id="attendance-live-summary" class="badge badge-info"></span>
+        <button type="submit" class="btn">Save Attendance (Atomic Transaction)</button>
+      </div>
+    </form>
+  {% else %}
+    <div class="empty-state">No active students are enrolled in this subject yet.</div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

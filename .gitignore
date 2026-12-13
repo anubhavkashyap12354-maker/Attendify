@@ -1,0 +1,32 @@
+# Python virtual environment
+.venv/
+venv/
+ENV/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Python cache and build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+
+# Local logs and temporary files
+*.log
+*.err
+logs/
+tmp/
+
+# Local MySQL server storage (currently co-located in workspace)
+Data/
+Uploads/
+my.ini
+
+# Submission archives
+dist/
+*.zip

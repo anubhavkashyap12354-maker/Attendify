@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Page Not Found — Attendance Planner 2.0{% endblock %}
+{% block page_title %}404 — Page Not Found{% endblock %}
+{% block page_subtitle %}The requested resource could not be located{% endblock %}
+
+{% block content %}
+<section class="card card-elevated">
+  <h2>The requested page could not be found.</h2>
+  <p class="muted">Return to the analytics dashboard or choose a module from the sidebar.</p>
+  <a href="{{ url_for('main.dashboard') }}" class="btn">Back to Dashboard</a>
+</section>
+{% endblock %}

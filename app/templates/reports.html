@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Reports — Attendance Planner 2.0{% endblock %}
+{% block page_title %}Attendance Reports &amp; Shortage Analysis{% endblock %}
+{% block page_subtitle %}Filter student-subject percentages, identify shortages below {{ threshold|int }}%, and export CSV{% endblock %}
+
+{% block content %}
+<section class="card card-elevated">
+  <div class="card-header">
+    <div>
+      <h2>Filter Attendance Report</h2>
+      <div class="card-subtitle">Aggregated directly from MySQL enrollments and attendance records</div>
+    </div>
+    <a class="btn btn-sm"
+       href="{{ url_for('reports.export_csv', department_id=filters.department_id, subject_id=filters.subject_id, shortage_only='1' if filters.shortage_only else '0') }}">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span>Export CSV</span>
+    </a>
+  </div>
+  <form method="get" action="{{ url_for('reports.index') }}" class="form-grid">
+    <div>
+      <label for="department_id">Department</label>
+      <select id="department_id" name="department_id">
+        <option value="">All Departments</option>
+        {% for d in departments %}
+          <option value="{{ d.department_id }}" {% if filters.department_id == d.department_id|string %}selected{% endif %}>{{ d.department_code }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="subject_id">Subject</label>
+      <select id="subject_id" name="subject_id">
+        <option value="">All Subjects</option>
+        {% for sub in subjects %}
+          <option value="{{ sub.subject_id }}" {% if filters.subject_id == sub.subject_id|string %}selected{% endif %}>{{ sub.subject_code }} — {{ sub.subject_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="shortage_only">Threshold Filter</label>
+      <select id="shortage_only" name="shortage_only">
+        <option value="0" {% if not filters.shortage_only %}selected{% endif %}>All Records</option>
+        <option value="1" {% if filters.shortage_only %}selected{% endif %}>Only Below {{ threshold|int }}%</option>
+      </select>
+    </div>
+    <div class="toolbar">
+      <button type="submit" class="btn">Generate Report</button>
+      {% if filters.department_id or filters.subject_id or filters.shortage_only %}
+        <a href="{{ url_for('reports.index') }}" class="btn btn-secondary">Reset</a>
+      {% endif %}
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2>Student-Subject Summary</h2>
+      <div class="card-subtitle">{{ rows|length }} enrolled student-subject record(s)</div>
+    </div>
+    <input type="search" placeholder="Search roll no or subject..." data-table-filter="#reports-table" style="width: 220px;">
+  </div>
+  {% if rows %}
+    <div class="table-wrap">
+    <table id="reports-table">
+      <thead>
+        <tr>
+          <th>Roll No</th>
+          <th>Student</th>
+          <th>Subject</th>
+          <th>Total</th>
+          <th>Present</th>
+          <th>Late</th>
+          <th>Excused</th>
+          <th>Absent</th>
+          <th>Attendance %</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+          <tr>
+            <td><strong>{{ r.roll_number }}</strong></td>
+            <td>{{ r.student_name }}<br><small>{{ r.department_code }} Sem {{ r.semester }}-{{ r.section }}</small></td>
+            <td><strong>{{ r.subject_code }}</strong><br><small>{{ r.subject_name }}</small></td>
+            <td>{{ r.total_classes }}</td>
+            <td>{{ r.present_count }}</td>
+            <td>{{ r.late_count }}</td>
+            <td>{{ r.excused_count }}</td>
+            <td>{{ r.absent_count }}</td>
+            <td>
+              <div class="progress">
+                <span class="{% if r.total_classes > 0 and r.attendance_pct < threshold %}low{% endif %}" style="width: {{ r.attendance_pct }}%;"></span>
+              </div>
+              <span class="badge {% if r.total_classes == 0 %}badge-info{% elif r.attendance_pct < threshold %}badge-danger{% else %}badge-success{% endif %}">
+                <span class="badge-dot"></span>{{ r.attendance_pct }}%
+              </span>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% else %}
+    <div class="empty-state">No matching attendance records found.</div>
+  {% endif %}
+</section>
+{% endblock %}

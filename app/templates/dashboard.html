@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Attendance Planner 2.0{% endblock %}
+{% block page_title %}Attendance Analytics Dashboard{% endblock %}
+{% block page_subtitle %}Real-time MySQL 8.4 insights across students, departments, and courses{% endblock %}
+
+{% block content %}
+<section class="kpi-grid">
+  <article class="card kpi-card">
+    <div class="kpi-top">
+      <div class="kpi-label">Total Students</div>
+      <div class="kpi-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      </div>
+    </div>
+    <div class="kpi-value-row">
+      <div class="kpi-value">{{ metrics.total_students }}</div>
+    </div>
+    <div class="kpi-note">{{ metrics.registered_students }} total registered across departments</div>
+  </article>
+
+  <article class="card kpi-card">
+    <div class="kpi-top">
+      <div class="kpi-label">Total Subjects</div>
+      <div class="kpi-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      </div>
+    </div>
+    <div class="kpi-value-row">
+      <div class="kpi-value">{{ metrics.total_subjects }}</div>
+    </div>
+    <div class="kpi-note">Taught by {{ metrics.total_faculty }} active faculty</div>
+  </article>
+
+  <article class="card kpi-card">
+    <div class="kpi-top">
+      <div class="kpi-label">Overall Attendance</div>
+      <div class="kpi-icon teal" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      </div>
+    </div>
+    <div class="kpi-value-row">
+      <div class="kpi-value">{{ metrics.overall_pct }}%</div>
+      {% if metrics.trend_delta_pct is not none %}
+        <span class="kpi-trend {{ 'up' if metrics.trend_delta_pct >= 0 else 'down' }}" title="{{ metrics.trend_note }}">
+          {{ '+' if metrics.trend_delta_pct >= 0 else '' }}{{ metrics.trend_delta_pct }}%
+        </span>
+      {% endif %}
+    </div>
+    <div class="kpi-note">
+      {{ metrics.total_sessions }} marked records{% if metrics.trend_note %} · {{ metrics.trend_note }}{% endif %}
+    </div>
+  </article>
+
+  <article class="card kpi-card">
+    <div class="kpi-top">
+      <div class="kpi-label">Below {{ threshold|int }}% Threshold</div>
+      <div class="kpi-icon coral" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </div>
+    </div>
+    <div class="kpi-value-row">
+      <div class="kpi-value">{{ metrics.students_below_threshold }}</div>
+    </div>
+    <div class="kpi-note">{{ metrics.low_attendance_count }} subject-level shortage alerts</div>
+  </article>
+</section>
+
+<section id="analytics-section" class="grid-analytics-top">
+  <div class="card card-elevated">
+    <div class="card-header">
+      <div>
+        <h2>Attendance Trend</h2>
+        <div class="card-subtitle">Present vs. Absent session counts over recorded dates</div>
+      </div>
+      <div class="segmented" role="group" aria-label="Trend granularity">
+        <button type="button" class="active" data-trend-granularity="daily">Daily</button>
+        <button type="button" data-trend-granularity="weekly">Weekly</button>
+        <button type="button" data-trend-granularity="monthly">Monthly</button>
+      </div>
+    </div>
+    <div class="chart-shell">
+      <canvas id="trendChart"></canvas>
+      <div id="trend-empty" class="empty-state" hidden>No attendance history available yet.</div>
+    </div>
+  </div>
+
+  <div class="card card-elevated">
+    <div class="card-header">
+      <div>
+        <h2>Status Distribution</h2>
+        <div class="card-subtitle">Breakdown across all marked lecture records</div>
+      </div>
+    </div>
+    <div class="chart-shell doughnut-shell">
+      <canvas id="distributionChart"></canvas>
+      <div id="doughnut-center" class="chart-center-label">
+        <div id="doughnut-total" class="chart-center-value">{{ metrics.total_sessions }}</div>
+        <div class="chart-center-caption">Marked</div>
+      </div>
+      <div id="distribution-empty" class="empty-state" hidden>No status records available yet.</div>
+    </div>
+  </div>
+</section>
+
+<section class="grid-2">
+  <div class="card card-elevated">
+    <div class="card-header">
+      <div>
+        <h2>Department Comparison</h2>
+        <div class="card-subtitle">Attendance percentage across academic departments</div>
+      </div>
+      <select id="dept-semester-filter" class="compact-select" aria-label="Filter departments by semester">
+        <option value="">All Semesters</option>
+        {% for sem in available_semesters %}
+          <option value="{{ sem }}">Semester {{ sem }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="chart-shell">
+      <canvas id="departmentChart"></canvas>
+      <div id="department-empty" class="empty-state" hidden>No department records found for this filter.</div>
+    </div>
+  </div>
+
+  <div class="card card-elevated">
+    <div class="card-header">
+      <div>
+        <h2>Subject Performance</h2>
+        <div class="card-subtitle">Subjects below {{ threshold|int }}% highlighted in coral</div>
+      </div>
+      <select id="subject-chart-filter" class="compact-select" aria-label="Select subject">
+        <option value="">All Subjects</option>
+        {% for sub in subject_overview %}
+          <option value="{{ sub.subject_id }}">{{ sub.subject_code }} — {{ sub.subject_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="chart-shell">
+      <canvas id="subjectChart"></canvas>
+      <div id="subject-empty" class="empty-state" hidden>No subjects configured yet.</div>
+    </div>
+    <div id="subject-spotlight" class="subject-spotlight" hidden>
+      <div>
+        <div class="spot-label">Selected Subject</div>
+        <div id="spot-subject" class="spot-val">—</div>
+      </div>
+      <div>
+        <div class="spot-label">Enrolled</div>
+        <div id="spot-enrolled" class="spot-val">0</div>
+      </div>
+      <div>
+        <div class="spot-label">Marked Records</div>
+        <div id="spot-marked" class="spot-val">0</div>
+      </div>
+      <div>
+        <div class="spot-label">Average %</div>
+        <div id="spot-pct" class="spot-val">0%</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2>Subject Attendance Ledger</h2>
+        <div class="card-subtitle">Enrolled counts and marked session averages</div>
+      </div>
+      <a href="{{ url_for('attendance.mark') }}" class="btn btn-sm">Mark Today</a>
+    </div>
+    {% if subject_overview %}
+      <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Subject</th>
+            <th>Faculty</th>
+            <th>Enrolled</th>
+            <th>Marked</th>
+            <th>Avg %</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sub in subject_overview %}
+            <tr>
+              <td><strong>{{ sub.subject_code }}</strong><br><small>{{ sub.subject_name }}</small></td>
+              <td>{{ sub.faculty_name }}</td>
+              <td>{{ sub.enrolled_count }}</td>
+              <td>{{ sub.marked_count }}</td>
+              <td>
+                <div class="progress">
+                  <span class="{% if sub.below_threshold %}low{% endif %}" style="width: {{ sub.avg_pct }}%;"></span>
+                </div>
+                <strong>{{ sub.avg_pct }}%</strong>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    {% else %}
+      <div class="empty-state">No subject records available yet.</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2>Low Attendance Alerts (&lt;{{ threshold|int }}%)</h2>
+        <div class="card-subtitle">Student-subject pairs needing immediate follow-up</div>
+      </div>
+      <a href="{{ url_for('reports.index', shortage_only='1') }}" class="btn btn-secondary btn-sm">View Report</a>
+    </div>
+    {% if low_attendance_alerts %}
+      <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th>Subject</th>
+            <th>Attended</th>
+            <th>%</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in low_attendance_alerts %}
+            <tr>
+              <td><strong>{{ item.roll_number }}</strong><br><small>{{ item.student_name }}</small></td>
+              <td>{{ item.subject_code }}</td>
+              <td>{{ item.attended_classes }} / {{ item.total_classes }}</td>
+              <td><span class="badge badge-danger">{{ item.attendance_pct }}%</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    {% else %}
+      <div class="empty-state">No attendance shortages flagged.</div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2>Recent Attendance Activity</h2>
+      <div class="card-subtitle">Latest 8 recorded lecture entries</div>
+    </div>
+  </div>
+  {% if recent_records %}
+    <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Slot</th>
+          <th>Roll No</th>
+          <th>Student</th>
+          <th>Subject</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rec in recent_records %}
+          <tr>
+            <td>{{ rec.attendance_date }}</td>
+            <td><span class="badge badge-amber">Slot {{ rec.session_slot }}</span></td>
+            <td><strong>{{ rec.roll_number }}</strong></td>
+            <td>{{ rec.student_name }}</td>
+            <td>{{ rec.subject_code }}</td>
+            <td>
+              <span class="badge {% if rec.status == 'PRESENT' %}badge-success{% elif rec.status == 'ABSENT' %}badge-danger{% elif rec.status == 'LATE' %}badge-warning{% else %}badge-info{% endif %}">
+                <span class="badge-dot"></span>{{ rec.status }}
+              </span>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% else %}
+    <div class="empty-state">No attendance records found yet.</div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/vendor/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

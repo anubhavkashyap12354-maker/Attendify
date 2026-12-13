@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Students — Attendance Planner 2.0{% endblock %}
+{% block page_title %}Student Management{% endblock %}
+{% block page_subtitle %}Register students, filter by department or semester, and manage active status{% endblock %}
+
+{% block content %}
+<section class="card card-elevated">
+  <div class="card-header">
+    <div>
+      <h2>Add New Student</h2>
+      <div class="card-subtitle">Enforced by MySQL UNIQUE roll/email and semester/section CHECK constraints</div>
+    </div>
+  </div>
+  <form method="post" action="{{ url_for('students.index') }}" class="form-grid">
+    <div>
+      <label for="roll_number">Roll Number</label>
+      <input id="roll_number" name="roll_number" placeholder="e.g. 24CSE010" required>
+    </div>
+    <div>
+      <label for="full_name">Full Name</label>
+      <input id="full_name" name="full_name" placeholder="Student full name" required>
+    </div>
+    <div>
+      <label for="email">College Email</label>
+      <input id="email" name="email" type="email" placeholder="name@student.college.edu" required>
+    </div>
+    <div>
+      <label for="department_id">Department</label>
+      <select id="department_id" name="department_id" required>
+        {% for d in departments %}
+          <option value="{{ d.department_id }}">{{ d.department_code }} — {{ d.department_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="semester">Semester</label>
+      <select id="semester" name="semester" required>
+        {% for sem in range(1, 9) %}
+          <option value="{{ sem }}" {% if sem == 5 %}selected{% endif %}>Semester {{ sem }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="section">Section</label>
+      <select id="section" name="section" required>
+        {% for sec in ['A', 'B', 'C', 'D'] %}
+          <option value="{{ sec }}">{{ sec }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="admission_year">Admission Year</label>
+      <input id="admission_year" name="admission_year" type="number" min="2000" max="2100" value="2024" required>
+    </div>
+    <div>
+      <button type="submit" class="btn">Add Student</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2>Student Directory</h2>
+      <div class="card-subtitle">{{ students|length }} student(s) shown</div>
+    </div>
+    <div class="toolbar">
+      <input type="search" placeholder="Quick filter..." data-table-filter="#students-table" style="width: 210px;">
+      <form method="get" action="{{ url_for('students.index') }}" class="toolbar">
+        <select name="department_id" class="compact-select">
+          <option value="">All Departments</option>
+          {% for d in departments %}
+            <option value="{{ d.department_id }}" {% if filters.department_id == d.department_id|string %}selected{% endif %}>{{ d.department_code }}</option>
+          {% endfor %}
+        </select>
+        <select name="semester" class="compact-select">
+          <option value="">All Semesters</option>
+          {% for sem in range(1, 9) %}
+            <option value="{{ sem }}" {% if filters.semester == sem|string %}selected{% endif %}>Sem {{ sem }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-secondary btn-sm">Apply</button>
+        {% if filters.department_id or filters.semester or filters.q %}
+          <a href="{{ url_for('students.index') }}" class="btn btn-secondary btn-sm">Reset</a>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  {% if students %}
+    <div class="table-wrap">
+    <table id="students-table">
+      <thead>
+        <tr>
+          <th>Roll No</th>
+          <th>Name</th>
+          <th>Department</th>
+          <th>Sem / Sec</th>
+          <th>Subjects</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in students %}
+          <tr>
+            <td><strong>{{ s.roll_number }}</strong></td>
+            <td>{{ s.full_name }}<br><small>{{ s.email }}</small></td>
+            <td><span class="badge badge-amber">{{ s.department_code }}</span></td>
+            <td>Sem {{ s.semester }} — {{ s.section }}</td>
+            <td>{{ s.enrolled_subjects }}</td>
+            <td>
+              <span class="badge {{ 'badge-success' if s.is_active else 'badge-danger' }}">
+                <span class="badge-dot"></span>{{ 'Active' if s.is_active else 'Inactive' }}
+              </span>
+            </td>
+            <td>
+              <form method="post" action="{{ url_for('students.toggle_active', student_id=s.student_id) }}">
+                <button type="submit" class="btn btn-secondary btn-sm">
+                  {{ 'Deactivate' if s.is_active else 'Activate' }}
+                </button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% else %}
+    <div class="empty-state">No students match the selected criteria.</div>
+  {% endif %}
+</section>
+{% endblock %}

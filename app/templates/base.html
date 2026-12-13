@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Attendance Planner 2.0{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="layout">
+    <aside class="sidebar" id="app-sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+            <path d="M2 17l10 5 10-5"/>
+            <path d="M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Attendance Planner</div>
+          <div class="brand-sub">Graphite Ember · DBMS</div>
+        </div>
+      </div>
+
+      <div class="nav-label">Workspace</div>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="{{ url_for('main.dashboard') }}" class="{% if request.blueprint == 'main' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Dashboard</span>
+        </a>
+        <a href="{{ url_for('students.index') }}" class="{% if request.blueprint == 'students' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Students</span>
+        </a>
+        <a href="{{ url_for('subjects.index') }}" class="{% if request.blueprint == 'subjects' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          <span>Subjects &amp; Enrollment</span>
+        </a>
+        <a href="{{ url_for('attendance.mark') }}" class="{% if request.blueprint == 'attendance' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>Mark Attendance</span>
+        </a>
+        <a href="{{ url_for('reports.index') }}" class="{% if request.blueprint == 'reports' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+          <span>Attendance Reports</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="meta-row"><span class="meta-key">Engine</span><span>MySQL 8.4 InnoDB</span></div>
+        <div class="meta-row"><span class="meta-key">Schema</span><span>3NF · 6 Tables</span></div>
+        <div class="meta-row"><span class="meta-key">Threshold</span><span>75% Minimum</span></div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="menu-toggle" id="sidebar-toggle" aria-label="Toggle navigation">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+            <p class="page-subtitle">{% block page_subtitle %}Academic attendance intelligence &amp; DBMS operations{% endblock %}</p>
+          </div>
+        </div>
+        <div class="topbar-meta">
+          {% if db_status is defined %}
+            {% if db_status.ok and db_status.schema_ready %}
+              <span id="db-health-badge" class="badge badge-success"><span class="badge-dot"></span>MySQL {{ db_status.server_version }} Ready</span>
+            {% elif db_status.ok %}
+              <span id="db-health-badge" class="badge badge-warning"><span class="badge-dot"></span>MySQL Connected (Schema Pending)</span>
+            {% else %}
+              <span id="db-health-badge" class="badge badge-danger"><span class="badge-dot"></span>DB Setup Needed</span>
+            {% endif %}
+          {% endif %}
+          <button id="check-db-btn" type="button" class="btn btn-secondary btn-sm">Test DB</button>
+        </div>
+      </header>
+
+      <main class="content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, msg in messages %}
+              <div class="alert alert-{{ category if category in ('error', 'warning', 'success', 'info') else 'success' }}">{{ msg }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <div id="db-health-feedback" class="alert" hidden></div>
+
+        {% if db_status is defined and not (db_status.ok and db_status.schema_ready) %}
+          <div class="alert alert-warning">
+            <strong>Database setup required:</strong> {{ db_status.error }}
+            <br>
+            <small>1) Copy <code>.env.example</code> to <code>.env</code> with your MySQL credentials. 2) Execute <code>database/schema.sql</code> in MySQL Workbench.</small>
+          </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
