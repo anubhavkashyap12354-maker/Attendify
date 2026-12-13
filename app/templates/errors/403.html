@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Action Restricted — Attendance Planner 2.0{% endblock %}
+{% block page_title %}403 — Read-Only Demo / Forbidden{% endblock %}
+{% block page_subtitle %}This action is restricted in the current session{% endblock %}
+
+{% block content %}
+<section class="card card-elevated">
+  <h2>Action Not Permitted</h2>
+  <p class="muted">{{ message or "Write operations are disabled in public read-only demo mode, or your CSRF security token was invalid." }}</p>
+  <a href="{{ url_for('main.dashboard') }}" class="btn">Back to Dashboard</a>
+</section>
+{% endblock %}

@@ -67,13 +67,16 @@
           </div>
         </div>
         <div class="topbar-meta">
+          {% if demo_mode %}
+            <span class="badge badge-amber"><span class="badge-dot"></span>Public Demo (Read-Only)</span>
+          {% endif %}
           {% if db_status is defined %}
             {% if db_status.ok and db_status.schema_ready %}
-              <span id="db-health-badge" class="badge badge-success"><span class="badge-dot"></span>MySQL {{ db_status.server_version }} Ready</span>
+              <span id="db-health-badge" class="badge badge-success"><span class="badge-dot"></span>{% if db_status.server_version %}MySQL {{ db_status.server_version }} Ready{% else %}Database Ready{% endif %}</span>
             {% elif db_status.ok %}
-              <span id="db-health-badge" class="badge badge-warning"><span class="badge-dot"></span>MySQL Connected (Schema Pending)</span>
+              <span id="db-health-badge" class="badge badge-warning"><span class="badge-dot"></span>Database Schema Pending</span>
             {% else %}
-              <span id="db-health-badge" class="badge badge-danger"><span class="badge-dot"></span>DB Setup Needed</span>
+              <span id="db-health-badge" class="badge badge-danger"><span class="badge-dot"></span>DB Unavailable</span>
             {% endif %}
           {% endif %}
           <button id="check-db-btn" type="button" class="btn btn-secondary btn-sm">Test DB</button>
@@ -81,6 +84,11 @@
       </header>
 
       <main class="content">
+        {% if demo_mode %}
+          <div class="alert alert-info">
+            <strong>Public Portfolio Demo (Read-Only):</strong> Interactive charts, student directories, reports, and CSV export are active using synthetic sample data. Database modifications are disabled.
+          </div>
+        {% endif %}
         {% with messages = get_flashed_messages(with_categories=true) %}
           {% if messages %}
             {% for category, msg in messages %}

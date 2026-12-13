@@ -77,13 +77,15 @@ document.addEventListener("DOMContentLoaded", () => {
         if (badge) {
           if (data.ok && data.schema_ready) {
             badge.className = "badge badge-success";
-            badge.innerHTML = `<span class="badge-dot"></span>MySQL ${data.server_version} Ready`;
+            badge.innerHTML = data.server_version
+              ? `<span class="badge-dot"></span>MySQL ${data.server_version} Ready`
+              : `<span class="badge-dot"></span>Database Ready`;
           } else if (data.ok) {
             badge.className = "badge badge-warning";
-            badge.innerHTML = `<span class="badge-dot"></span>MySQL Connected (Schema Pending)`;
+            badge.innerHTML = `<span class="badge-dot"></span>Database Schema Pending`;
           } else {
             badge.className = "badge badge-danger";
-            badge.innerHTML = `<span class="badge-dot"></span>DB Not Configured`;
+            badge.innerHTML = `<span class="badge-dot"></span>DB Unavailable`;
           }
         }
         if (feedback) {
@@ -91,10 +93,14 @@ document.addEventListener("DOMContentLoaded", () => {
           if (data.error) {
             feedback.className = "alert alert-warning";
             feedback.textContent = data.error;
-          } else {
+          } else if (data.ok && data.schema_ready) {
             feedback.className = "alert alert-success";
-            feedback.textContent =
-              `Verified live connection to ${data.database} on ${data.host}:${data.port} (MySQL ${data.server_version}).`;
+            feedback.textContent = data.host
+              ? `Verified live connection to ${data.database} on ${data.host}:${data.port} (MySQL ${data.server_version}).`
+              : "Verified live database connection (Public Demo Mode).";
+          } else {
+            feedback.className = "alert alert-warning";
+            feedback.textContent = "Database connection is unavailable or schema is not initialized.";
           }
         }
       } catch (_err) {

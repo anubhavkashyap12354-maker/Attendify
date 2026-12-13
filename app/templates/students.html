@@ -12,6 +12,7 @@
     </div>
   </div>
   <form method="post" action="{{ url_for('students.index') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div>
       <label for="roll_number">Roll Number</label>
       <input id="roll_number" name="roll_number" placeholder="e.g. 24CSE010" required>
@@ -53,7 +54,7 @@
       <input id="admission_year" name="admission_year" type="number" min="2000" max="2100" value="2024" required>
     </div>
     <div>
-      <button type="submit" class="btn">Add Student</button>
+      <button type="submit" class="btn" {% if demo_mode %}disabled title="Disabled in Public Demo (Read-Only)"{% endif %}>Add Student</button>
     </div>
   </form>
 </section>
@@ -116,7 +117,8 @@
             </td>
             <td>
               <form method="post" action="{{ url_for('students.toggle_active', student_id=s.student_id) }}">
-                <button type="submit" class="btn btn-secondary btn-sm">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-secondary btn-sm" {% if demo_mode %}disabled title="Disabled in Public Demo (Read-Only)"{% endif %}>
                   {{ 'Deactivate' if s.is_active else 'Activate' }}
                 </button>
               </form>

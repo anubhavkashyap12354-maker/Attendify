@@ -34,7 +34,7 @@ class AttendanceAppTestCase(unittest.TestCase):
 
         json_res = self.client.get("/health/unknown")
         self.assertEqual(json_res.status_code, 404)
-        self.assertEqual(json_res.get_json(), {"error": "Endpoint not found"})
+        self.assertEqual(json_res.get_json(), {"ok": False, "error": "Endpoint not found"})
 
     def test_health_db_unconfigured_returns_503(self) -> None:
         res = self.client.get("/health/db")
@@ -141,6 +141,7 @@ class AttendanceAppTestCase(unittest.TestCase):
         required_files = [
             ROOT_DIR / "database" / "er_diagram.md",
             ROOT_DIR / "database" / "schema.sql",
+            ROOT_DIR / "database" / "hosted_init.sql",
             ROOT_DIR / "database" / "demos" / "01_joins_and_subqueries.sql",
             ROOT_DIR / "database" / "demos" / "02_views_and_normalization.sql",
             ROOT_DIR / "database" / "demos" / "03_acid_transactions.sql",
@@ -152,6 +153,81 @@ class AttendanceAppTestCase(unittest.TestCase):
         schema_text = (ROOT_DIR / "database" / "schema.sql").read_text(encoding="utf-8")
         self.assertIn("CREATE DATABASE IF NOT EXISTS attendance_planner", schema_text)
         self.assertNotIn("DROP DATABASE", schema_text.upper())
+
+        hosted_text = (ROOT_DIR / "database" / "hosted_init.sql").read_text(encoding="utf-8")
+        hosted_sql = "\n".join(
+            line for line in hosted_text.splitlines() if not line.lstrip().startswith("--")
+        )
+        self.assertNotIn("CREATE DATABASE", hosted_sql.upper())
+        self.assertNotIn("USE ", hosted_sql.upper())
+        for table in ("departments", "faculty", "students", "subjects", "enrollments", "attendance"):
+            self.assertIn(f"CREATE TABLE IF NOT EXISTS {table}", hosted_text)
+        for view in ("v_student_attendance_summary", "v_low_attendance_alerts", "v_subject_attendance_summary"):
+            self.assertIn(f"CREATE OR REPLACE VIEW {view}", hosted_text)
+
+    def test_demo_mode_blocks_all_write_routes_with_403(self) -> None:
+        class DemoTestConfig(TestingConfig):
+            DEMO_MODE = True
+
+        demo_app = create_app(DemoTestConfig)
+        demo_client = demo_app.test_client()
+
+        for path in (
+            "/students/",
+            "/students/1/toggle",
+            "/subjects/",
+            "/subjects/enroll",
+            "/attendance/",
+        ):
+            res = demo_client.post(path, data={"roll_number": "X"})
+            self.assertEqual(res.status_code, 403, msg=f"Expected 403 on POST {path}")
+            self.assertIn(b"Read-Only", res.data)
+
+        home = demo_client.get("/")
+        self.assertEqual(home.status_code, 200)
+        self.assertIn(b"Public Demo (Read-Only)", home.data)
+
+    def test_csrf_enforced_and_allows_valid_local_writes(self) -> None:
+        # Missing CSRF token must be rejected with 403
+        blocked = self.client.post("/students/", data={"roll_number": "99X"})
+        self.assertEqual(blocked.status_code, 403)
+
+        # Valid CSRF token from GET form passes security guard and reaches route handler
+        page = self.client.get("/students/")
+        self.assertEqual(page.status_code, 200)
+        html = page.get_data(as_text=True)
+        marker = 'name="csrf_token" value="'
+        start = html.index(marker) + len(marker)
+        token = html[start : html.index('"', start)]
+
+        with patch("app.routes.students.test_db_connection", return_value={"ok": False, "schema_ready": False, "error": "no db"}):
+            allowed = self.client.post("/students/", data={"csrf_token": token, "roll_number": "99X"})
+        self.assertEqual(allowed.status_code, 200)
+
+    def test_health_db_redacted_in_demo_and_production(self) -> None:
+        class ProdDemoConfig(TestingConfig):
+            APP_ENV = "production"
+            DEMO_MODE = True
+            SECRET_KEY = "a" * 64
+
+        prod_app = create_app(ProdDemoConfig)
+        prod_client = prod_app.test_client()
+        res = prod_client.get("/health/db")
+        self.assertEqual(res.status_code, 503)
+        payload = res.get_json()
+        self.assertEqual(set(payload.keys()), {"ok", "status", "schema_ready", "demo_mode"})
+        for forbidden in ("host", "port", "database", "server_version", "missing_tables", "error"):
+            self.assertNotIn(forbidden, payload)
+
+    def test_missing_production_secret_key_fails_safely(self) -> None:
+        class BadProdConfig(TestingConfig):
+            TESTING = False
+            APP_ENV = "production"
+            DEMO_MODE = True
+            SECRET_KEY = "dev-secret-change-in-env"
+
+        with self.assertRaises(RuntimeError):
+            create_app(BadProdConfig)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ from app.analytics import (
     get_status_distribution,
     get_subject_performance,
 )
-from app.db import fetch_all, test_db_connection
+from app.db import fetch_all, public_health_payload, test_db_connection
 
 main_bp = Blueprint("main", __name__)
 
@@ -106,10 +106,10 @@ def dashboard():
 
 @main_bp.route("/health/db")
 def health_db():
-    """Return a JSON diagnostic report of MySQL connectivity and schema readiness."""
+    """Return a JSON diagnostic report of MySQL connectivity (redacted in prod/demo)."""
     status = test_db_connection()
     http_code = 200 if (status["ok"] and status["schema_ready"]) else 503
-    return jsonify(status), http_code
+    return jsonify(public_health_payload(status)), http_code
 
 
 @main_bp.route("/api/analytics/dashboard")

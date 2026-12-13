@@ -13,6 +13,7 @@
       </div>
     </div>
     <form method="post" action="{{ url_for('subjects.index') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div>
         <label for="subject_code">Subject Code</label>
         <input id="subject_code" name="subject_code" placeholder="e.g. CS504" required>
@@ -50,7 +51,7 @@
         <input id="credits" name="credits" type="number" min="1" max="6" value="4" required>
       </div>
       <div>
-        <button type="submit" class="btn">Create Subject</button>
+        <button type="submit" class="btn" {% if demo_mode %}disabled title="Disabled in Public Demo (Read-Only)"{% endif %}>Create Subject</button>
       </div>
     </form>
   </div>
@@ -63,6 +64,7 @@
       </div>
     </div>
     <form method="post" action="{{ url_for('subjects.enroll') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div>
         <label for="student_id">Student</label>
         <select id="student_id" name="student_id" required>
@@ -84,7 +86,7 @@
         <input id="academic_year" name="academic_year" value="2026-2027" pattern="\d{4}-\d{4}" title="Format: YYYY-YYYY (e.g. 2026-2027)" required>
       </div>
       <div>
-        <button type="submit" class="btn">Enroll Student</button>
+        <button type="submit" class="btn" {% if demo_mode %}disabled title="Disabled in Public Demo (Read-Only)"{% endif %}>Enroll Student</button>
       </div>
     </form>
   </div>

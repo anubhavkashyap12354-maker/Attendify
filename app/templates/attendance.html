@@ -60,13 +60,14 @@
       </div>
     </div>
     <div class="toolbar">
-      <button type="button" class="btn btn-secondary btn-sm" data-bulk-status="PRESENT">All Present</button>
-      <button type="button" class="btn btn-secondary btn-sm" data-bulk-status="ABSENT">All Absent</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-bulk-status="PRESENT" {% if demo_mode %}disabled{% endif %}>All Present</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-bulk-status="ABSENT" {% if demo_mode %}disabled{% endif %}>All Absent</button>
     </div>
   </div>
 
   {% if roster %}
     <form method="post" action="{{ url_for('attendance.mark') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="subject_id" value="{{ selected_subject.subject_id }}">
       <input type="hidden" name="attendance_date" value="{{ attendance_date }}">
       <input type="hidden" name="session_slot" value="{{ session_slot }}">
@@ -109,7 +110,7 @@
 
       <div class="card-header" style="margin-top: 18px; margin-bottom: 0;">
         <span id="attendance-live-summary" class="badge badge-info"></span>
-        <button type="submit" class="btn">Save Attendance (Atomic Transaction)</button>
+        <button type="submit" class="btn" {% if demo_mode %}disabled title="Disabled in Public Demo (Read-Only)"{% endif %}>Save Attendance (Atomic Transaction)</button>
       </div>
     </form>
   {% else %}

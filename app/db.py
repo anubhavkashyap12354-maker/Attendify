@@ -1,4 +1,4 @@
-"""MySQL connection management and transaction helpers using mysql-connector-python."""
+"""MySQL connection management, TLS configuration, and transaction helpers."""
 
 from collections.abc import Callable
 from typing import Any
@@ -18,10 +18,16 @@ EXPECTED_TABLES = (
 PLACEHOLDER_PASSWORDS = {"", "replace-with-your-mysql-password"}
 
 
+def _is_restricted_env() -> bool:
+    """Return True in production or public demo mode where internals must stay hidden."""
+    cfg = current_app.config
+    return bool(cfg.get("DEMO_MODE") or cfg.get("APP_ENV") == "production")
+
+
 def _db_config() -> dict[str, Any]:
     """Build non-logged MySQL connection keyword arguments from Flask config."""
     cfg = current_app.config
-    return {
+    params: dict[str, Any] = {
         "host": cfg["DB_HOST"],
         "port": cfg["DB_PORT"],
         "database": cfg["DB_NAME"],
@@ -31,6 +37,12 @@ def _db_config() -> dict[str, Any]:
         "autocommit": False,
         "use_pure": True,
     }
+    if cfg.get("DB_SSL_DISABLED"):
+        params["ssl_disabled"] = True
+    elif cfg.get("DB_SSL_CA"):
+        params["ssl_ca"] = cfg["DB_SSL_CA"]
+        params["ssl_verify_cert"] = bool(cfg.get("DB_SSL_VERIFY_CERT", True))
+    return params
 
 
 def is_db_configured() -> bool:
@@ -96,67 +108,79 @@ def execute_tx(work: Callable[[Any], Any]) -> Any:
 def test_db_connection() -> dict[str, Any]:
     """Check MySQL connectivity and schema readiness without exposing credentials."""
     cfg = current_app.config
+    restricted = _is_restricted_env()
     status: dict[str, Any] = {
         "ok": False,
         "configured": is_db_configured(),
-        "host": cfg["DB_HOST"],
-        "port": cfg["DB_PORT"],
-        "database": cfg["DB_NAME"],
+        "host": None if restricted else cfg["DB_HOST"],
+        "port": None if restricted else cfg["DB_PORT"],
+        "database": None if restricted else cfg["DB_NAME"],
         "server_version": None,
         "schema_ready": False,
-        "missing_tables": list(EXPECTED_TABLES),
+        "missing_tables": [] if restricted else list(EXPECTED_TABLES),
         "error": None,
+        "demo_mode": bool(cfg.get("DEMO_MODE")),
     }
 
     if not status["configured"]:
         status["error"] = (
-            "Database credentials are not configured yet. Copy .env.example to .env "
-            "and set DB_PASSWORD locally."
+            "Database service is not configured."
+            if restricted
+            else "Database credentials are not configured yet. Copy .env.example to .env and set DB_PASSWORD locally."
         )
         return status
 
     conn = None
     cursor = None
     try:
-        # Connect without requiring the target database first so missing schema is reported clearly.
-        params = _db_config()
-        target_db = params.pop("database")
-        conn = mysql.connector.connect(**params)
+        conn = mysql.connector.connect(**_db_config())
         cursor = conn.cursor()
-        cursor.execute("SELECT VERSION()")
-        row = cursor.fetchone()
-        status["server_version"] = row[0] if row else None
-
-        cursor.execute("SHOW DATABASES LIKE %s", (target_db,))
-        db_exists = cursor.fetchone() is not None
-        if not db_exists:
-            status["ok"] = True
-            status["error"] = (
-                f"Connected to MySQL {status['server_version']}, but database "
-                f"'{target_db}' does not exist yet. Run database/schema.sql in Workbench."
-            )
-            return status
+        if not restricted:
+            cursor.execute("SELECT VERSION()")
+            row = cursor.fetchone()
+            status["server_version"] = row[0] if row else None
 
         cursor.execute(
-            "SELECT table_name FROM information_schema.tables WHERE table_schema = %s",
-            (target_db,),
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()"
         )
         present = {r[0].lower() for r in cursor.fetchall()}
         missing = [t for t in EXPECTED_TABLES if t not in present]
-        status["missing_tables"] = missing
+        if not restricted:
+            status["missing_tables"] = missing
         status["schema_ready"] = len(missing) == 0
         status["ok"] = True
         if missing:
             status["error"] = (
-                f"Connected to '{target_db}', missing tables: {', '.join(missing)}. "
-                "Execute database/schema.sql in MySQL Workbench."
+                "Database schema is not initialized."
+                if restricted
+                else (
+                    f"Connected to '{cfg['DB_NAME']}', missing tables: {', '.join(missing)}. "
+                    "Execute database/schema.sql in MySQL Workbench."
+                )
             )
         return status
     except MySQLError as exc:
-        status["error"] = f"MySQL error ({exc.errno}): {exc.msg}"
+        status["error"] = (
+            "Database connection is temporarily unavailable."
+            if restricted
+            else f"MySQL error ({exc.errno}): {exc.msg}"
+        )
         return status
     finally:
         if cursor is not None:
             cursor.close()
         if conn is not None and conn.is_connected():
             conn.close()
+
+
+def public_health_payload(status: dict[str, Any]) -> dict[str, Any]:
+    """Return a minimal /health/db JSON payload safe for public exposure."""
+    if _is_restricted_env():
+        healthy = bool(status["ok"] and status["schema_ready"])
+        return {
+            "ok": healthy,
+            "status": "healthy" if healthy else "unavailable",
+            "schema_ready": bool(status["schema_ready"]),
+            "demo_mode": bool(status.get("demo_mode")),
+        }
+    return status
